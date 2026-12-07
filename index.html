@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TripSplit</title><style>
+:root{--ink:#222c33;--mute:#65727c;--bg:#f5f6f7;--card:#fff;--line:#dde2e5;--accent:#35607a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{margin:8px 0 0;font-size:26px}header p,small,.note{color:var(--mute)}small{display:block}a{color:var(--accent)}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 11px}button{cursor:pointer}.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+nav{display:flex;overflow-x:auto;border-bottom:1px solid var(--line)}nav button{border:0;background:none;border-radius:0}nav [aria-current=true]{box-shadow:inset 0 -2px var(--accent);font-weight:600}
+section{padding:16px 0}.row{display:flex;gap:8px;flex-wrap:wrap}.end{justify-content:flex-end}
+.item{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0}.item button{margin-left:6px}
+.route{list-style:none;padding:0}.route li{border-left:3px solid var(--accent);margin-left:8px;padding:6px 0 6px 18px;position:relative}.route .leg{border-left-style:dashed}.stop:before{content:"";position:absolute;left:-8px;top:12px;width:9px;height:9px;border:2px solid var(--accent);border-radius:50%;background:var(--card)}.stop span{display:flex;gap:4px;margin-top:4px}.leg button,.stop button{font-size:13px;padding:3px 9px}
+.owes{color:#9c4a3c}.gets{color:#39705a}.bar{display:grid;grid-template-columns:85px 1fr 100px;gap:8px;align-items:center;margin:6px 0;font-size:13px}.bar i{height:12px;border-radius:3px}.pie{width:130px;height:130px;border-radius:50%;margin:auto}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1px solid var(--line);padding:6px}
+dialog{border:1px solid var(--line);border-radius:10px;width:min(420px,94vw)}form>label{display:block;margin:8px 0}label input:not([type=checkbox]),label select{display:block;width:100%}.who{display:flex;justify-content:space-between;gap:8px;margin:6px 0}.who>input{width:110px}[hidden]{display:none!important}.err{color:#9c4a3c}
+#toast{position:fixed;bottom:16px;left:16px;right:16px;background:var(--ink);color:#fff;padding:12px;border-radius:8px}
+</style></head><body><main id="app">Loading…</main><dialog id="dlg"></dialog><div id="toast" role="alert" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script><script src="logic.js"></script><script src="app.js"></script></body></html>
