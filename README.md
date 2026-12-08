@@ -1,7 +1,7 @@
 # TripSplit
 Collaborative group trip planner with multi-stop routes and expense settlement.
 
-**Live:** _add URL_ | **Screenshots:** _add 3 or 4 here_
+**Live:** https://trip-split-chi-eight.vercel.app/
 
 ## Features
 Trips with join link/code, admin and member roles, join/exit times, reorderable stops with six travel modes, equal and exact splits, upfront bookings, live balances, charts, minimised settlement.
