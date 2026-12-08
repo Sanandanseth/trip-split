@@ -4,7 +4,7 @@ const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'a
 const now = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const MODES = ['Car/Cab', 'Bus', 'Train', 'Flight', 'Bike', 'Walking'], CATS = ['Stay', 'Food', 'Transport', 'Activities', 'Shopping', 'Other'];
 const COL = ['#35607a', '#7a9a8a', '#b59a6a', '#8d7f9e', '#a9756c', '#8a9099'];
-let T, code, ver, me, tab = 'route', channel;
+let query = '', catf = 'All', T, code, ver, me, tab = 'route', channel;
 const cfg = window.CONFIG || {};
 const sb = cfg.url && window.supabase ? supabase.createClient(cfg.url, cfg.key) : null;
 const rpc = async (f, a) => { const r = await sb.rpc(f, a); if (r.error) throw Error('Could not reach the server. Check your connection and retry.'); return r.data; };
@@ -21,7 +21,7 @@ const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false;
 const self = () => T.members.find(m => m.id === me), admin = () => self()?.admin;
 const name = id => esc(T.members.find(m => m.id === id)?.name);
 const money = v => new Intl.NumberFormat('en-IN', { style: 'currency', currency: T.currency }).format(v / 100);
-const opts = (a, sel) => a.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
+const opts = (a, sel) => a.map(x => `<option value="${x}" ${x === sel ? 'selected' : ''}>${x === 'Bike' ? 'Bike/Two-wheeler' : x}</option>`).join('');
 
 // Optimistic concurrency: re-apply the change on fresh data if someone else saved first.
 async function change(fn) {
@@ -48,28 +48,33 @@ function form(title, body, submit) {
   };
   dlg.showModal();
 }
-const field = (label, n, v = '', type = 'text', extra = 'required') => `<label>${label}<input name="${n}" type="${type}" value="${esc(v)}" maxlength="80" ${extra}></label>`;
+const PH = { n: 'Rajasthan Adventure', me: 'Aman', o: 'Delhi', d: 'Udaipur', title: 'Dinner in Jaipur', amount: '2400', name: 'Pushkar', stay: '2 nights', notes: 'Check-in at 12', c: '8-character code' };
+const field = (label, n, v = '', type = 'text', extra = 'required') => `<label>${label}${extra.startsWith('required') ? ' *' : ''}<input placeholder="${PH[n] || ''}" name="${n}" type="${type}" value="${esc(v)}" maxlength="80" ${extra}></label>`;
 
 function home() {
-  app.innerHTML = `<header><h1>TripSplit</h1><p>Plan the route together. Settle up fairly at the end.</p></header>
-  <section class="row"><button class="primary" data-a="new">Create a trip</button><button data-a="join">Join with code</button><button data-a="demo">Open demo trip</button></section>
-  ${sb ? '' : '<p class="note">Local mode: data stays in this browser. Add Supabase keys to share across devices.</p>'}`;
+  app.innerHTML = homeHTML() + (sb ? '' : '<p class="note">Local mode: data stays in this browser.</p>');
 }
 const enter = (c, id) => { localStorage['me:' + c] = id; location.hash = c; };
 async function start(t, who) { const c = uid().slice(0, 8); await db.create(c, t); enter(c, who); }
-const newTrip = () => form('Create a trip', field('Trip name', 'n') + field('Your name', 'me') + field('Origin', 'o') + field('Destination', 'd') + field('Start date', 's', now().slice(0, 10), 'date') + field('End date', 'e', now().slice(0, 10), 'date') + `<label>Currency<select name="c">${opts(['INR', 'USD', 'EUR', 'GBP'])}</select></label>`, async f => {
+const newTrip = () => form('Create a trip', '<small>* Required. You will be the Trip Admin.</small>' + field('Trip name', 'n') + field('Your name', 'me') + field('Origin', 'o') + field('Destination', 'd') + field('Start date', 's', now().slice(0, 10), 'date') + field('End date', 'e', now().slice(0, 10), 'date') + `<label>Currency<select name="c">${opts(['INR', 'USD', 'EUR', 'GBP'])}</select></label>`, async f => {
   const v = Object.fromEntries(f); if (v.e < v.s) throw Error('End date is before the start date.');
   const id = uid();
   await start({ name: v.n, start: v.s, end: v.e, currency: v.c, closed: false, members: [{ id, name: v.me, admin: true, at: now(), from: '', left: '' }], stops: [v.o, v.d].map(n => ({ id: uid(), name: n, mode: 'Car/Cab' })), expenses: [], payments: [] }, id);
 });
-function demo() {
-  const m = (id, n, from = '') => ({ id, name: n, admin: id === 'a', at: from || '2026-11-01T09:00', from, left: '' });
-  const x = (title, amount, cat, day, payer, ids) => ({ id: uid(), title, amount, cat, at: `2026-11-0${day}T20:00`, payer, ids: [...ids], type: 'equal', force: [] });
-  return run(() => start({ name: 'Rajasthan Trip', start: '2026-11-01', end: '2026-11-06', currency: 'INR', closed: false,
+function demoData() {
+  const m = (id, n, from = '') => ({ id, name: n, admin: id === 'a', at: from || '2026-10-25T09:00', from, left: '' });
+  const x = (id, title, amount, cat, day, payer, ids) => ({ id, title, amount, cat, at: `2026-11-0${day}T20:00`, payer, ids: [...ids], type: 'equal', force: [] });
+  return { demo: true, name: 'Rajasthan Adventure', start: '2026-11-01', end: '2026-11-06', currency: 'INR', closed: false,
     members: [m('a', 'Aman'), m('r', 'Riya'), m('k', 'Karan'), m('n', 'Neha', '2026-11-04T09:00')],
-    stops: [['Delhi'], ['Jaipur', 'Train'], ['Ajmer', 'Car/Cab'], ['Pushkar', 'Car/Cab'], ['Udaipur', 'Bus']].map(([n, mode = 'Car/Cab']) => ({ id: uid(), name: n, mode })),
-    expenses: [x('Jaipur hotel', 900000, 'Stay', 1, 'a', 'ark'), x('Dinner in Jaipur', 240000, 'Food', 2, 'r', 'ark'), x('Scooter rental', 120000, 'Transport', 4, 'k', 'arkn')], payments: [] }, 'a'));
+    stops: [['Delhi'], ['Jaipur', 'Train'], ['Ajmer', 'Car/Cab'], ['Pushkar', 'Bus'], ['Udaipur', 'Car/Cab']].map(([n, mode = 'Car/Cab'], i) => ({ id: 's' + i, name: n, mode })),
+    expenses: [x('e1', 'Jaipur hotel booking', 900000, 'Stay', 1, 'a', 'ark'), x('e2', 'Dinner', 240000, 'Food', 2, 'r', 'ark'), x('e3', 'Local transport', 120000, 'Transport', 4, 'k', 'arkn'), x('e4', 'Lunch', 160000, 'Food', 4, 'n', 'arkn'), x('e5', 'Boat ride', 200000, 'Activities', 5, 'a', 'akn')], payments: [] };
 }
+// One private demo copy per browser, reused on later visits.
+const demo = () => run(async () => {
+  const old = localStorage.demo;
+  if (old && (await db.get(old))?.data.demo) return enter(old, 'a');
+  const c = uid().slice(0, 8); await db.create(c, demoData()); localStorage.demo = c; enter(c, 'a');
+});
 function joinScreen() {
   const others = T.members.filter(m => !m.admin);
   app.innerHTML = `<header><h1>${esc(T.name)}</h1><p>${T.start} to ${T.end}</p></header><section><button class="primary" data-a="joinme">Join this trip</button>
@@ -79,28 +84,28 @@ function joinScreen() {
 const views = {
   route: () => `<ol class="route">${T.stops.map((s, i) => `${i ? `<li class="leg"><select data-mode="${s.id}" aria-label="Travel mode">${opts(MODES, s.mode)}</select> <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(T.stops[i - 1].name)}&destination=${encodeURIComponent(s.name)}">Map</a> <button data-a="stop" data-i="${i}">Add stop here</button></li>` : ''}
     <li class="stop"><b>${esc(s.name)}</b><small>${[s.arr && 'Arrive ' + s.arr.replace('T', ' '), s.dep && 'Leave ' + s.dep.replace('T', ' '), s.stay && 'Stay ' + s.stay, s.notes].filter(Boolean).map(esc).join('<br>')}</small>
-    <span><button data-a="up" data-id="${s.id}" aria-label="Move up">↑</button><button data-a="down" data-id="${s.id}" aria-label="Move down">↓</button><button data-a="stop" data-id="${s.id}">Edit</button><button data-a="delstop" data-id="${s.id}">Remove</button></span></li>`).join('')}</ol><button data-a="stop">Add stop at end</button>`,
-  expenses: () => `<div class="row"><button class="primary" data-a="exp">Add expense</button><button data-a="csv">Export CSV</button></div>` + ([...T.expenses].sort((a, b) => b.at.localeCompare(a.at)).map(e => `<div class="item"><div><b>${esc(e.title)}</b><small>${e.cat}, ${e.at.replace('T', ' ')}, paid by ${name(e.payer)}<br>${Object.entries(L.shares(e, T.members)).map(([i, v]) => name(i) + ' ' + money(v)).join(', ')}</small></div><div><b>${money(e.amount)}</b><button data-a="exp" data-id="${e.id}">Edit</button><button data-a="delexp" data-id="${e.id}">Delete</button></div></div>`).join('') || '<p class="note">No expenses yet. Add a hotel booking or the first meal.</p>'),
+    <span><button data-a="up" data-id="${s.id}" aria-label="Move up">↑</button><button data-a="down" data-id="${s.id}" aria-label="Move down">↓</button><button data-a="stop" data-id="${s.id}">Edit</button><button data-a="delstop" data-id="${s.id}">Remove</button></span></li>`).join('')}</ol><button data-a="stop">Add stop at end</button> <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${T.stops.map(s => encodeURIComponent(s.name)).join('/')}">View whole route on map</a>`,
+  expenses: () => `<div class="row"><button class="primary" data-a="exp">Add expense</button><button data-a="csv">Export CSV</button></div><div class="row"><input id="q" placeholder="Search title or person" value="${esc(query)}"><select id="cf" aria-label="Category">${opts(['All', ...CATS], catf)}</select></div>` + ([...T.expenses].filter(e => (catf === 'All' || e.cat === catf) && (e.title + ' ' + T.members.filter(m => m.id === e.payer || m.id in L.shares(e, T.members)).map(m => m.name).join(' ')).toLowerCase().includes(query.toLowerCase())).sort((a, b) => b.at.localeCompare(a.at)).map(e => `<div class="item"><div><b>${esc(e.title)}</b><small>${e.cat}, ${e.at.replace('T', ' ')}, paid by ${name(e.payer)}<br>${Object.entries(L.shares(e, T.members)).map(([i, v]) => name(i) + ' ' + money(v)).join(', ')}</small></div><div><b>${money(e.amount)}</b><button data-a="exp" data-id="${e.id}">Edit</button><button data-a="delexp" data-id="${e.id}">Delete</button></div></div>`).join('') || `<p class="note">${T.expenses.length ? 'No expenses match this filter.' : 'No expenses yet. Add your first expense to start tracking spending.'}</p>`),
   balances: () => {
     const s = L.summary(T), plan = L.settle(s.net);
-    return T.members.map(m => `<div class="item"><b>${esc(m.name)}</b><span class="${s.net[m.id] < 0 ? 'owes' : 'gets'}">${s.net[m.id] ? (s.net[m.id] < 0 ? 'owes ' : 'is owed ') + money(Math.abs(s.net[m.id])) : 'settled'}</span></div>`).join('') + '<h3>Settlement plan</h3>' +
+    return T.members.map(m => `<div class="item"><div><b>${esc(m.name)}</b><small>Paid ${money(s.paid[m.id])}, consumed ${money(s.used[m.id])}</small></div><span class="${s.net[m.id] < 0 ? 'owes' : 'gets'}">${s.net[m.id] ? (s.net[m.id] < 0 ? 'owes ' : 'is owed ') + money(Math.abs(s.net[m.id])) : 'settled'}</span></div>`).join('') + '<h3>Settlement plan</h3>' +
       (plan.map(p => `<div class="item"><span>${name(p.from)} pays ${name(p.to)} <b>${money(p.amount)}</b></span><button data-a="paid" data-v="${p.from},${p.to},${p.amount}">Mark paid</button></div>`).join('') || '<p class="note">Nobody owes anything.</p>') +
       T.payments.map(p => `<div class="item"><small>${name(p.from)} paid ${name(p.to)} ${money(p.amount)}</small><button data-a="unpay" data-id="${p.id}">Undo</button></div>`).join('');
   },
   summary: () => {
     const s = L.summary(T);
-    if (!s.total) return '<p class="note">Charts appear after the first expense.</p>';
+    if (!s.total) return '<p class="note">Your settlement summary will appear once expenses are added.</p>';
     const bars = rows => { const max = Math.max(...rows.map(r => r[1])); return rows.map(([k, v], i) => `<div class="bar"><span>${k}</span><i style="width:${v / max * 100}%;background:${COL[i % 6]}"></i><span>${money(v)}</span></div>`).join(''); };
     let a = 0; const pie = Object.values(s.cat).map((v, i) => `${COL[i]} ${a / s.total * 360}deg ${(a += v) / s.total * 360}deg`);
     return `<p class="note">${T.closed ? 'Final report' : 'Preview. Figures can change until the trip is closed.'}</p><h2>${money(s.total)} total</h2><h3>By category</h3><div class="pie" style="background:conic-gradient(${pie})"></div>${bars(Object.entries(s.cat))}<h3>By day</h3>${bars(Object.entries(s.day).sort())}
     <h3>Paid vs consumed</h3><table><tr><th>Person</th><th>Paid</th><th>Consumed (spend)</th></tr>${T.members.map(m => `<tr><td>${esc(m.name)}</td><td>${money(s.paid[m.id])}</td><td>${money(s.used[m.id])}</td></tr>`).join('')}</table><h3>Settlement</h3>${views.balances().split('<h3>Settlement plan</h3>')[1]}`;
   },
-  people: () => `<p>Join code <b>${code}</b></p><button data-a="share">Copy invite link</button>` + T.members.map(m => `<div class="item"><div><b>${esc(m.name)}</b> ${m.admin ? '(admin)' : ''}<small>Joined ${m.at.replace('T', ' ')}${m.from ? '' : ', billed from the start'}${m.left ? '<br>Left ' + m.left.replace('T', ' ') : ''}</small></div>${admin() ? `<button data-a="member" data-id="${m.id}">Manage</button>` : ''}</div>`).join('') + (admin() ? `<h3>Trip</h3><div class="row"><button data-a="settings">Edit settings</button><button class="primary" data-a="close">${T.closed ? 'Reopen trip' : 'Close trip'}</button></div>` : '')
+  people: () => `<p>Join code <b>${code}</b></p><button data-a="share">Copy invite link</button>${T.members.length < 2 ? '<p class="note">Invite your friends to collaborate on this trip.</p>' : ''}` + T.members.map(m => `<div class="item"><div><b>${esc(m.name)}</b> ${m.admin ? '(admin)' : ''}<small>Joined ${m.at.replace('T', ' ')}${m.from ? '' : ', billed from the start'}${m.left ? '<br>Left ' + m.left.replace('T', ' ') : ''}</small></div>${admin() ? `<button data-a="member" data-id="${m.id}">Manage</button>` : ''}</div>`).join('') + (admin() ? `<h3>Trip</h3><div class="row"><button data-a="settings">Edit settings</button><button class="primary" data-a="close">${T.closed ? 'Reopen trip' : 'Close trip'}</button></div>` : '')
 };
 function render() {
   if (!code) return home();
   if (!self()) return joinScreen();
-  app.innerHTML = `<header><a href="#">All trips</a><h1>${esc(T.name)}</h1><p>${esc(T.stops[0]?.name)} to ${esc(T.stops.at(-1)?.name)}, ${T.start} to ${T.end}${T.closed ? ' (closed)' : ''}</p></header>
+  app.innerHTML = `<header><div class="row between"><a href="#">Home</a><a href="#help">Help</a></div>${T.demo ? '<p class="note">Demo trip with sample data. <button data-a="reset">Reset demo</button></p>' : ''}<h1>${esc(T.name)}</h1><p>${esc(T.stops[0]?.name)} to ${esc(T.stops.at(-1)?.name)}, ${T.start} to ${T.end}${T.closed ? ' (closed)' : ''}</p></header>
   <nav>${Object.keys(views).map(k => `<button data-a="tab" data-id="${k}" aria-current="${k === tab}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</nav><section>${views[tab]()}</section>`;
 }
 
@@ -169,11 +174,12 @@ const actions = {
   up: b => move(b.id, -1), down: b => move(b.id, 1),
   delstop: b => confirm('Remove this stop?') && edit(d => { if (d.stops.length <= 2) throw Error('A route needs an origin and a destination.'); d.stops = d.stops.filter(s => s.id !== b.id); }),
   delexp: b => confirm('Delete this expense?') && edit(d => d.expenses = d.expenses.filter(e => e.id !== b.id)),
-  paid: b => run(() => change(d => { const [from, to, a] = b.v.split(','); if (!L.settle(L.summary(d).net).some(p => p.from === from && p.to === to && p.amount === +a)) throw Error('Balances changed. Check the new plan.'); d.payments.push({ id: uid(), from, to, amount: +a }); })),
-  unpay: b => run(() => change(d => d.payments = d.payments.filter(p => p.id !== b.id))),
+  paid: b => run(() => change(d => { const [from, to, a] = b.v.split(','); if (![from, to].includes(me) && !d.members.find(m => m.id === me).admin) throw Error('Only the two people involved or an admin can mark this paid.'); if (!L.settle(L.summary(d).net).some(p => p.from === from && p.to === to && p.amount === +a)) throw Error('Balances changed. Check the new plan.'); d.payments.push({ id: uid(), from, to, amount: +a }); })),
+  unpay: b => confirm('Undo this payment?') && run(() => change(d => { const p = find(d.payments, b.id); if (![p.from, p.to].includes(me) && !d.members.find(m => m.id === me).admin) throw Error('Only the two people involved or an admin can undo this.'); d.payments = d.payments.filter(x => x !== p); })),
+  reset: () => confirm('Reset the demo to its original data?') && run(() => change(d => { if (d.demo) Object.assign(d, demoData()); })),
   share: () => run(async () => { await navigator.clipboard.writeText(location.href); toast('Invite link copied'); }),
-  close: () => run(() => change(d => { if (!d.members.find(m => m.id === me).admin) throw Error('Admins only.'); d.closed = !d.closed; tab = d.closed ? 'summary' : 'people'; })),
-  settings: () => form('Trip settings', field('Trip name', 'name', T.name) + field('Start date', 'start', T.start, 'date') + field('End date', 'end', T.end, 'date'), f => change(d => { const v = Object.fromEntries(f); if (v.end < v.start) throw Error('End date is before the start date.'); Object.assign(d, v); })),
+  close: () => confirm(T.closed ? 'Reopen this trip?' : 'Close the trip? Expenses and route become read-only.') && run(() => change(d => { if (!d.members.find(m => m.id === me).admin) throw Error('Admins only.'); d.closed = !d.closed; tab = d.closed ? 'summary' : 'people'; })),
+  settings: () => form('Trip settings', field('Trip name', 'name', T.name) + field('Start date', 'start', T.start, 'date') + field('End date', 'end', T.end, 'date') + (T.expenses.length ? '' : `<label>Currency<select name="currency">${opts(['INR', 'USD', 'EUR', 'GBP'], T.currency)}</select></label>`), f => change(d => { if (!d.members.find(m => m.id === me).admin) throw Error('Admins only.'); const v = Object.fromEntries(f); if (v.currency && d.expenses.length) throw Error('Currency is locked once expenses exist.'); if (v.end < v.start) throw Error('End date is before the start date.'); Object.assign(d, v); })),
   csv: () => {
     const q = s => `"${String(s).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
     const a = document.createElement('a');
@@ -183,10 +189,10 @@ const actions = {
 };
 const move = (id, by) => edit(d => { const i = d.stops.findIndex(s => s.id === id), j = i + by; if (i >= 0 && d.stops[j]) [d.stops[i], d.stops[j]] = [d.stops[j], d.stops[i]]; });
 document.onclick = ev => { const b = ev.target.closest('[data-a]'); if (b) actions[b.dataset.a](b.dataset); };
-app.onchange = ev => { const id = ev.target.dataset.mode, v = ev.target.value; if (id) edit(d => find(d.stops, id).mode = v); };
+app.onchange = ev => { if (ev.target.id === 'q' || ev.target.id === 'cf') { if (ev.target.id === 'q') query = ev.target.value; else catf = ev.target.value; return render(); } const id = ev.target.dataset.mode, v = ev.target.value; if (id) edit(d => find(d.stops, id).mode = v); };
 
 async function refresh() {
-  if (!code) return;
+  if (!code || ['help', 'about'].includes(code)) return;
   const r = await db.get(code);
   if (r && r.version !== ver) { T = r.data; ver = r.version; render(); }
 }
@@ -196,6 +202,8 @@ async function load() {
   if (channel) sb.removeChannel(channel);
   channel = null;
   if (!code) return home();
+  if (code === 'help') return app.innerHTML = helpHTML();
+  if (code === 'about') return app.innerHTML = '<p><a href="#">Home</a></p><h1>About</h1><p>TripSplit helps groups plan a route and share costs fairly. Built for the GDG IIT Patna × Hack2Skill hackathon.</p>';
   app.innerHTML = '<p class="note">Loading trip…</p>';
   me = localStorage['me:' + code];
   try {

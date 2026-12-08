@@ -28,3 +28,12 @@ Each save checks a version number. On conflict the change is re-applied to the l
 
 ## Limitations
 No passwords: anyone with the link can join, and roles are enforced in the app, not the database. Each person has one join/exit window.
+
+## Problem
+Group trip plans and costs are scattered, and settling up by hand is slow.
+
+## Data model
+One `trips` table: `code`, `data` (JSON: members, stops, expenses, payments), `version`. Access is through three database functions.
+
+## Demo, search and help
+Each browser gets one resettable demo trip. Expenses can be searched and filtered. A Help page is built in.
